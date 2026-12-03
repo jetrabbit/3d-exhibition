@@ -348,3 +348,21 @@ body.ready #loading { display: none; }
 body[data-view=iso] #stage canvas { cursor: default; }
 
 .note a { color: var(--accent); }
+
+/* ───────── 參觀完畢／登出 ───────── */
+#toolbar #btn-exit { border-color: rgba(215, 82, 44, .6); color: #f0a184; }
+#toolbar #btn-exit:hover { background: var(--disco-orange); border-color: #ff7f5c; color: #fff; }
+.overlay { position: fixed; inset: 0; z-index: 30; display: grid; place-items: center; background: rgba(12,11,10,.86); padding: 16px; transition: opacity .3s; }
+.overlay.hidden { opacity: 0; pointer-events: none; visibility: hidden; }
+.overlay .card { max-width: 520px; width: 100%; max-height: calc(100vh - 32px); overflow-y: auto; background: #1c1a17; border: 1px solid var(--line); border-top: 4px solid var(--disco-orange); padding: 32px 36px; line-height: 1.8; }
+.overlay .kicker { font-family: var(--display); font-size: 12px; letter-spacing: .2em; color: var(--disco-orange); }
+.overlay h2 { font-size: 26px; margin: 10px 0 14px; line-height: 1.4; }
+.overlay p { color: var(--muted); margin: 0 0 14px; }
+.overlay p b { color: var(--ink); }
+.overlay .stats { color: var(--ink); border-left: 3px solid var(--accent); padding-left: 12px; }
+.overlay .actions { margin-top: 22px; }
+.actions .button { display: inline-block; text-decoration: none; padding: 8px 14px; font-size: 14px; border: 1px solid var(--line); color: inherit; }
+.actions a.primary { background: var(--accent); color: #1c1a17; border-color: var(--accent); font-weight: 600; }
+.actions a.primary:hover { background: #dcc48a; }
+.actions a.disabled { opacity: .4; pointer-events: none; }
+@media (max-width: 600px) { .overlay .card { padding: 24px 20px; } .overlay h2 { font-size: 22px; } }

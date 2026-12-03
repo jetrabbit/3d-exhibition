@@ -4,6 +4,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { HALLS, EXHIBITS, VOICES, VOICE_COLORS, VOICE_META, EXHIBIT_PORTRAITS } from './exhibits.js';
 import { paintedSurface, panelTexture, plaqueTexture, signTexture, drawCover, toTexture } from './art.js';
 import { buildModel } from './models.js';
+import { surveyUrl } from './survey.js';
 
 const W = 22, HALF = W / 2, H = 6, Z_END = -74, DOOR = 2.6, LOW = 0.45;
 const EYE = 1.65, SPEED = 3.6, RADIUS = 0.45;
@@ -280,6 +281,8 @@ function setView(v) {
 // ───────── 控制 ─────────
 const keys = new Set();
 let tour = null;
+const visited = new Set();   // 本次參觀看過的展品（參觀心得問卷用）
+let visitStart = 0;
 let dragging = false, dragMoved = 0, lastX = 0, lastY = 0;
 const canvas = renderer.domElement;
 const MOVE_KEYS = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'];
@@ -729,6 +732,7 @@ function openInfo(ex, fromTour = false) {
   const hall = hallOf(ex.hall);
   const same = current === ex;
   current = ex; step = 0; voiceRolled = false; checkInProgress = false;
+  visited.add(ex.id);
   if (checkInterval) { clearInterval(checkInterval); checkInterval = null; }
   if (checkOverlay) checkOverlay.classList.add('hidden');
   $('#info-hall').textContent = `HALL ${hall.no} · ${hall.zh}`;
@@ -822,8 +826,8 @@ $('#btn-full').onclick = () => (document.fullscreenElement ? document.exitFullsc
 }
 
 // 開場
-$('#enter').onclick = () => { $('#intro').classList.add('hidden'); audio.maybeStart(); };
-$('#enter-tour').onclick = () => { $('#intro').classList.add('hidden'); audio.maybeStart(); startTour(0); };
+$('#enter').onclick = () => { $('#intro').classList.add('hidden'); audio.maybeStart(); visitStart ||= Date.now(); };
+$('#enter-tour').onclick = () => { $('#intro').classList.add('hidden'); audio.maybeStart(); visitStart ||= Date.now(); startTour(0); };
 
 // ───────── 環境音與 Speech Cabinet 原始 MP3 音效（public/sounds/*.mp3）─────────
 const audio = (() => {
@@ -860,8 +864,53 @@ const audio = (() => {
     if (on && !ac) start();
     if (gain) gain.gain.linearRampToValueAtTime(on ? 0.6 : 0, ac.currentTime + 0.6);
   };
-  return { maybeStart() { if (on && !ac) start(); }, playMp3 };
+  return {
+    maybeStart() { if (on && !ac) start(); },
+    playMp3,
+    stop() { on = false; btn.textContent = '♪ 環境音：關'; if (gain) gain.gain.linearRampToValueAtTime(0, ac.currentTime + 0.6); },
+  };
 })();
+
+// ───────── 參觀完畢：登出並開啟參觀心得問卷 ─────────
+function visitRecord() {
+  const mins = visitStart ? Math.max(1, Math.round((Date.now() - visitStart) / 60000)) : 0;
+  const v = view === 'iso' ? '2.5D' : '第一人稱';
+  return `看過 ${visited.size}/${EXHIBITS.length} 件展品・停留 ${mins} 分鐘・結束時為${v}視角`;
+}
+function openExit() {
+  stopTour(); keys.clear();
+  $('#exit-stats').textContent = `本次參觀：${visitRecord().replace('・結束時為', '・目前為')}`;
+  $('#exit').classList.remove('hidden');
+  $('#exit-confirm').focus();
+}
+const closeExit = () => $('#exit').classList.add('hidden');
+$('#btn-exit').onclick = openExit;
+$('#exit-cancel').onclick = closeExit;
+$('#exit').onclick = (e) => { if (e.target.id === 'exit') closeExit(); };
+$('#exit-confirm').onclick = () => {
+  const url = surveyUrl(visitRecord());
+  // 「登出」：結束導覽與對話、關掉聲音、清除本次參觀紀錄
+  closeInfo(); closeExit(); keys.clear();
+  $('#list').classList.remove('open');
+  audio.stop();
+  visited.clear(); visitStart = 0;
+  if (document.fullscreenElement) document.exitFullscreen?.();
+  const link = $('#bye-survey');
+  if (url) {
+    link.href = url; link.classList.remove('disabled');
+    const w = window.open(url, '_blank');
+    if (w) w.opener = null;
+    else $('#bye-msg').textContent = '瀏覽器擋住了新分頁，請按下方按鈕前往填寫參觀心得問卷。';
+  } else {
+    link.removeAttribute('href'); link.classList.add('disabled');
+    $('#bye-msg').textContent = '參觀心得問卷尚未設定（請在 js/survey.js 填入 Google 表單網址）。';
+  }
+  $('#bye').classList.remove('hidden');
+};
+$('#bye-reenter').onclick = () => location.reload();
+addEventListener('keydown', (e) => {
+  if (e.code === 'Escape' && !$('#exit').classList.contains('hidden')) closeExit();
+});
 
 // ───────── 視角切換按鈕 ─────────
 $('#btn-view').onclick = () => setView(view === 'fp' ? 'iso' : 'fp');
